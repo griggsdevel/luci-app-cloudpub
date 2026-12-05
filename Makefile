@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
-LUCI_TITLE:=CloudPub publishing for OpenWrt
-LUCI_DESCRIPTION:=LuCI-приложение: клиент CloudPub, токен и публикация HTTP/TCP-сервисов роутера без белого IP
+LUCI_TITLE:=OpenCloudPub — CloudPub publishing for OpenWrt
+LUCI_DESCRIPTION:=OpenCloudPub: клиент CloudPub, токен и публикация HTTP/TCP-сервисов роутера без белого IP
 LUCI_DEPENDS:=+luci-compat
 LUCI_PKGARCH:=all
 
