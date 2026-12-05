@@ -57,14 +57,13 @@
 			<div><div class="k">Клиент CloudPub</div><div class="v" id="cp-clo">…</div></div>
 			<div><div class="k">Токен</div><div class="v" id="cp-token">…</div></div>
 			<div><div class="k">Агент</div><div class="v" id="cp-svc">…</div></div>
-			<div><div class="k">Архитектура</div><div class="v" id="cp-arch">…</div></div>
 			<div><div class="k">Приложение</div><div class="v" id="cp-app">…</div></div>
 		</div>
 		<div class="cp-actions">
 			<button type="button" class="cp-btn primary" id="cp-install">Установить клиент CloudPub</button>
 			<button type="button" class="cp-btn" id="cp-update-clo">Обновить клиент CloudPub</button>
 			<button type="button" class="cp-btn" id="cp-self-update">Обновить приложение</button>
-			<button type="button" class="cp-btn" id="cp-refresh">Обновить статус</button>
+			<button type="button" class="cp-btn" id="cp-refresh">Обновить статус панели</button>
 		</div>
 	</div>
 
@@ -237,8 +236,9 @@ function cpFill(st) {
 	cpSet('cp-clo', st.clo === 'yes', st.clo === 'yes' ? (st.clo_version || 'установлен') : 'не установлен');
 	cpSet('cp-token', st.token === 'yes', st.token === 'yes' ? 'задан' : 'не задан');
 	cpSet('cp-svc', st.svc === 'running', st.svc === 'running' ? 'running' : (st.svc || '—'));
-	cpSet('cp-arch', true, st.arch || '—', true);
 	cpSet('cp-app', true, st.app_version ? 'v' + st.app_version : '—', true);
+	document.getElementById('cp-install').textContent = st.clo === 'yes'
+		? 'Переустановить клиент CloudPub' : 'Установить клиент CloudPub';
 
 	document.getElementById('cp-http-en').checked = st.http_enabled === '1';
 	document.getElementById('cp-http-target').value = st.http_target || '192.168.10.1:80';
@@ -300,7 +300,7 @@ document.getElementById('cp-install').addEventListener('click', function () {
 });
 
 document.getElementById('cp-refresh').addEventListener('click', function () {
-	cpRefresh().then(function () { cpToast('Статус обновлён', true); });
+	cpRefresh().then(function () { cpToast('Статус панели обновлён', true); });
 });
 
 document.getElementById('cp-update-clo').addEventListener('click', function () {
