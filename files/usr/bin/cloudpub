@@ -157,6 +157,48 @@ cmd_save() {
 	echo "ok=Настройки сохранены"
 }
 
+cmd_add() {
+	local proto="$1" target="$2"
+
+	[ -n "$proto" ] && [ -n "$target" ] || { echo "error=Укажите протокол и адрес"; return 1; }
+	case "$proto" in
+		http|https|tcp|udp) ;;
+		*) echo "error=Протокол: http, https, tcp или udp"; return 1 ;;
+	esac
+	[ -x "$CLO" ] || { echo "error=Клиент CloudPub не установлен"; return 1; }
+	[ -f "$CLO_CONF" ] || { echo "error=Сначала задайте токен"; return 1; }
+
+	"$CLO" -c "$CLO_CONF" register "$proto" "$target" >/dev/null 2>&1 || {
+		echo "error=Не удалось зарегистрировать публикацию"
+		return 1
+	}
+	/etc/init.d/cloudpub restart >/dev/null 2>&1
+	sleep 5
+	cmd_status
+	echo "ok=Публикация добавлена"
+}
+
+cmd_uninstall() {
+	local guid
+
+	/etc/init.d/cloudpub stop >/dev/null 2>&1
+	/etc/init.d/cloudpub disable >/dev/null 2>&1
+	if [ -x "$CLO" ] && [ -f "$CLO_CONF" ]; then
+		for guid in $(clo_ls | awk '{print $2}'); do
+			"$CLO" -c "$CLO_CONF" unpublish "$guid" >/dev/null 2>&1
+		done
+	fi
+
+	rm -f /etc/init.d/cloudpub /usr/bin/cloudpub /etc/config/cloudpub
+	rm -rf /usr/lib/lua/luci/view/cloudpub
+	rm -f /usr/lib/lua/luci/controller/cloudpub.lua
+	rm -f /usr/bin/clo
+	rm -rf /root/.config/cloudpub
+	rm -f /tmp/luci-indexcache* 2>/dev/null
+
+	echo "ok=CloudPub полностью удалён"
+}
+
 register_one() {
 	local proto="$1" target="$2" line
 
@@ -216,9 +258,11 @@ case "$1" in
 	apply) cmd_apply ;;
 	ls) cmd_ls ;;
 	unpublish) cmd_unpublish "$2" ;;
+	add) cmd_add "$2" "$3" ;;
+	uninstall) cmd_uninstall ;;
 	service) cmd_service "$2" ;;
 	*)
-		echo "Использование: cloudpub {status|install-clo|set-token <token>|check-token|save <http_en> <http_target> <tcp_en> <tcp_target>|apply|ls|unpublish <guid>|service <action>}" >&2
+		echo "Использование: cloudpub {status|install-clo|set-token <token>|check-token|save <http_en> <http_target> <tcp_en> <tcp_target>|apply|ls|unpublish <guid>|add <proto> <target>|uninstall|service <action>}" >&2
 		exit 1
 		;;
 esac
