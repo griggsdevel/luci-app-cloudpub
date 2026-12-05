@@ -46,7 +46,7 @@
 	<div class="cp-hero">
 		<div class="cp-hero-icon">☁</div>
 		<div>
-			<div class="cp-hero-title">CloudPub</div>
+			<div class="cp-hero-title">OpenCloudPub</div>
 			<div class="cp-hero-sub">Публикация сервисов роутера наружу без белого IP</div>
 		</div>
 	</div>
@@ -136,9 +136,9 @@
 
 	<div class="cp-card">
 		<h3>Удаление</h3>
-		<div class="cp-help">Полностью удалит приложение, клиент CloudPub, токен и все публикации. Действие необратимо.</div>
+		<div class="cp-help">Полностью удалит приложение OpenCloudPub, клиент CloudPub, токен и все публикации. Действие необратимо.</div>
 		<div class="cp-actions">
-			<button type="button" class="cp-btn bad" id="cp-uninstall">Удалить CloudPub полностью</button>
+			<button type="button" class="cp-btn bad" id="cp-uninstall">Удалить OpenCloudPub полностью</button>
 		</div>
 	</div>
 </div>
@@ -358,7 +358,7 @@ document.getElementById('cp-add').addEventListener('click', function () {
 });
 
 document.getElementById('cp-uninstall').addEventListener('click', function () {
-	if (!confirm('Удалить приложение, клиент CloudPub, токен и все публикации? Это необратимо.')) return;
+	if (!confirm('Удалить приложение OpenCloudPub, клиент CloudPub, токен и все публикации? Это необратимо.')) return;
 	var btn = this;
 	btn.disabled = true;
 	cpApi('uninstall', { confirm: '1' }).then(function (r) {
