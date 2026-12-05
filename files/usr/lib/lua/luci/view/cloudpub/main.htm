@@ -58,10 +58,13 @@
 			<div><div class="k">Токен</div><div class="v" id="cp-token">…</div></div>
 			<div><div class="k">Агент</div><div class="v" id="cp-svc">…</div></div>
 			<div><div class="k">Архитектура</div><div class="v" id="cp-arch">…</div></div>
+			<div><div class="k">Приложение</div><div class="v" id="cp-app">…</div></div>
 		</div>
 		<div class="cp-actions">
 			<button type="button" class="cp-btn primary" id="cp-install">Установить клиент CloudPub</button>
-			<button type="button" class="cp-btn" id="cp-refresh">Обновить</button>
+			<button type="button" class="cp-btn" id="cp-update-clo">Обновить клиент CloudPub</button>
+			<button type="button" class="cp-btn" id="cp-self-update">Обновить приложение</button>
+			<button type="button" class="cp-btn" id="cp-refresh">Обновить статус</button>
 		</div>
 	</div>
 
@@ -235,6 +238,7 @@ function cpFill(st) {
 	cpSet('cp-token', st.token === 'yes', st.token === 'yes' ? 'задан' : 'не задан');
 	cpSet('cp-svc', st.svc === 'running', st.svc === 'running' ? 'running' : (st.svc || '—'));
 	cpSet('cp-arch', true, st.arch || '—', true);
+	cpSet('cp-app', true, st.app_version ? 'v' + st.app_version : '—', true);
 
 	document.getElementById('cp-http-en').checked = st.http_enabled === '1';
 	document.getElementById('cp-http-target').value = st.http_target || '192.168.10.1:80';
@@ -296,7 +300,27 @@ document.getElementById('cp-install').addEventListener('click', function () {
 });
 
 document.getElementById('cp-refresh').addEventListener('click', function () {
-	cpRefresh().then(function () { cpToast('Обновлено', true); });
+	cpRefresh().then(function () { cpToast('Статус обновлён', true); });
+});
+
+document.getElementById('cp-update-clo').addEventListener('click', function () {
+	if (!confirm('Проверить и обновить клиент CloudPub?')) return;
+	var btn = this;
+	btn.disabled = true;
+	cpApi('update-clo').then(function (r) {
+		cpToast(r.message || (r.ok ? 'Клиент обновлён' : 'Ошибка'), r.ok);
+		return cpRefresh();
+	}).finally(function () { btn.disabled = false; });
+});
+
+document.getElementById('cp-self-update').addEventListener('click', function () {
+	if (!confirm('Обновить приложение OpenCloudPub с GitHub?')) return;
+	var btn = this;
+	btn.disabled = true;
+	cpApi('self-update').then(function (r) {
+		cpToast(r.message || (r.ok ? 'Обновлено' : 'Ошибка'), r.ok);
+		if (r.ok) setTimeout(function () { location.reload(); }, 2500);
+	}).finally(function () { btn.disabled = false; });
 });
 
 document.getElementById('cp-token-input').addEventListener('focus', function () {
