@@ -1,0 +1,224 @@
+#!/bin/sh
+# cloudpub — служебные операции для luci-app-cloudpub
+# Все команды печатают простые key=value строки: их читает LuCI.
+
+CONF=/etc/config/cloudpub
+CLO=/usr/bin/clo
+CLO_CONF=/root/.config/cloudpub/client.toml
+CLO_VERSION="3.7.1043"
+
+log() { echo "$*" >&2; }
+
+distrib_arch() {
+	sed -n "s/^DISTRIB_ARCH='\(.*\)'/\1/p" /etc/openwrt_release 2>/dev/null | head -n1
+}
+
+pkg_manager() {
+	if command -v apk >/dev/null 2>&1; then echo apk; else echo opkg; fi
+}
+
+clo_arch() {
+	case "$(distrib_arch)" in
+		aarch64_*) echo aarch64 ;;
+		x86_64) echo x86_64 ;;
+		arm_*|armel) echo arm ;;
+		i386_*|i686) echo i686 ;;
+		*) echo "" ;;
+	esac
+}
+
+cfg() {
+	uci -q get "cloudpub.$1.$2" || echo "$3"
+}
+
+svc_state() {
+	[ -x /etc/init.d/cloudpub ] || { echo disabled; return; }
+	if /etc/init.d/cloudpub status >/dev/null 2>&1; then
+		echo running
+	elif ls /etc/rc.d/S*cloudpub >/dev/null 2>&1; then
+		echo stopped
+	else
+		echo disabled
+	fi
+}
+
+clo_ls() {
+	[ -x "$CLO" ] && "$CLO" -c "$CLO_CONF" ls 2>/dev/null
+}
+
+cmd_status() {
+	local http_target tcp_target line
+
+	echo "arch=$(distrib_arch)"
+	echo "pkg=$(pkg_manager)"
+	echo "clo=$([ -x "$CLO" ] && echo yes || echo no)"
+	echo "clo_version=$([ -x "$CLO" ] && "$CLO" --version 2>/dev/null | sed 's/.*client //;s/ .*//' || echo '')"
+	echo "token=$([ -f "$CLO_CONF" ] && grep -q '^token' "$CLO_CONF" && echo yes || echo no)"
+	echo "svc=$(svc_state)"
+	echo "http_enabled=$(cfg main http_enabled 1)"
+	echo "tcp_enabled=$(cfg main tcp_enabled 0)"
+
+	http_target=$(cfg main http_target '192.168.10.1:80')
+	tcp_target=$(cfg main tcp_target '192.168.10.1:1443')
+	echo "http_target=$http_target"
+	echo "tcp_target=$tcp_target"
+
+	line=$(clo_ls | grep "http://${http_target} ->" | head -n1)
+	if [ -n "$line" ]; then
+		echo "http_state=$(echo "$line" | awk '{print $1}')"
+		echo "http_url=$(echo "$line" | sed -n 's|.*-> https://\([^: ]*\).*|\1|p')"
+	else
+		echo "http_state=offline"
+		echo "http_url="
+	fi
+
+	line=$(clo_ls | grep "tcp://${tcp_target} ->" | head -n1)
+	if [ -n "$line" ]; then
+		echo "tcp_state=$(echo "$line" | awk '{print $1}')"
+		echo "tcp_host=tcp.cloudpub.ru"
+		echo "tcp_port=$(echo "$line" | sed -n 's|.*:\([0-9][0-9]*\)$|\1|p')"
+	else
+		echo "tcp_state=offline"
+		echo "tcp_host="
+		echo "tcp_port="
+	fi
+}
+
+cmd_install_clo() {
+	local arch url tmp
+
+	arch=$(clo_arch)
+	[ -n "$arch" ] || { echo "error=Архитектура $(distrib_arch) не поддерживается"; return 1; }
+
+	url="https://cloudpub.ru/download/stable/clo-${CLO_VERSION}-stable-linux-${arch}.tar.gz"
+	tmp=/tmp/clo-dl.$$
+	mkdir -p "$tmp" || return 1
+
+	log "Скачиваю $url"
+	if ! wget -q -O "$tmp/clo.tar.gz" "$url"; then
+		echo "error=Не удалось скачать клиент CloudPub ($arch)"
+		rm -rf "$tmp"
+		return 1
+	fi
+	if ! tar -xzf "$tmp/clo.tar.gz" -C "$tmp" 2>/dev/null; then
+		gzip -dc "$tmp/clo.tar.gz" | tar -xf - -C "$tmp" 2>/dev/null
+	fi
+	if [ ! -x "$tmp/clo" ]; then
+		echo "error=В архиве нет файла clo"
+		rm -rf "$tmp"
+		return 1
+	fi
+
+	cp "$tmp/clo" /usr/bin/clo
+	chmod 755 /usr/bin/clo
+	rm -rf "$tmp"
+	echo "ok=Клиент CloudPub установлен ($arch)"
+}
+
+cmd_set_token() {
+	local token="$1"
+
+	[ -n "$token" ] || { echo "error=Пустой токен"; return 1; }
+	[ -x "$CLO" ] || { echo "error=Сначала установите клиент CloudPub"; return 1; }
+
+	mkdir -p /root/.config/cloudpub
+	if ! "$CLO" set token "$token" >/dev/null 2>&1; then
+		echo "error=Клиент CloudPub не принял токен"
+		return 1
+	fi
+
+	uci -q set cloudpub.main.token_set=1
+	uci -q commit cloudpub
+	/etc/init.d/cloudpub restart >/dev/null 2>&1
+
+	echo "ok=Токен сохранён"
+}
+
+cmd_check_token() {
+	local out
+
+	[ -x "$CLO" ] || { echo "error=Клиент CloudPub не установлен"; return 1; }
+	[ -f "$CLO_CONF" ] || { echo "error=Токен не задан"; return 1; }
+
+	out=$("$CLO" -c "$CLO_CONF" ls 2>&1)
+	if [ $? -eq 0 ]; then
+		echo "ok=Токен рабочий"
+	else
+		echo "error=$out"
+	fi
+}
+
+cmd_save() {
+	uci -q set cloudpub.main.http_enabled="$1"
+	uci -q set cloudpub.main.http_target="$2"
+	uci -q set cloudpub.main.tcp_enabled="$3"
+	uci -q set cloudpub.main.tcp_target="$4"
+	uci -q commit cloudpub
+	echo "ok=Настройки сохранены"
+}
+
+register_one() {
+	local proto="$1" target="$2" line
+
+	[ -n "$target" ] || return 0
+	line=$(clo_ls | grep "${proto}://${target} ->" | head -n1)
+	[ -n "$line" ] && return 0
+	"$CLO" -c "$CLO_CONF" register "$proto" "$target" >/dev/null 2>&1
+}
+
+cmd_apply() {
+	[ -x "$CLO" ] || { echo "error=Клиент CloudPub не установлен"; return 1; }
+	[ -f "$CLO_CONF" ] || { echo "error=Сначала задайте токен"; return 1; }
+
+	if [ "$(cfg main http_enabled 1)" = "1" ]; then
+		register_one http "$(cfg main http_target '192.168.10.1:80')" || log "HTTP: регистрация не удалась"
+	fi
+	if [ "$(cfg main tcp_enabled 0)" = "1" ]; then
+		register_one tcp "$(cfg main tcp_target '192.168.10.1:1443')" || log "TCP: регистрация не удалась"
+	fi
+
+	/etc/init.d/cloudpub restart >/dev/null 2>&1
+	sleep 6
+	cmd_status
+	echo "ok=Применено"
+}
+
+cmd_ls() {
+	clo_ls
+}
+
+cmd_unpublish() {
+	local guid="$1"
+
+	[ -n "$guid" ] || { echo "error=Не указан ID публикации"; return 1; }
+	[ -x "$CLO" ] || { echo "error=Клиент CloudPub не установлен"; return 1; }
+	"$CLO" -c "$CLO_CONF" unpublish "$guid" >/dev/null 2>&1 || {
+		echo "error=Не удалось удалить публикацию"
+		return 1
+	}
+	/etc/init.d/cloudpub restart >/dev/null 2>&1
+	echo "ok=Публикация удалена"
+}
+
+cmd_service() {
+	case "$1" in
+		start|stop|restart|enable|disable) /etc/init.d/cloudpub "$1" ;;
+		*) echo "error=Использование: cloudpub service start|stop|restart|enable|disable" ;;
+	esac
+}
+
+case "$1" in
+	status) cmd_status ;;
+	install-clo) cmd_install_clo ;;
+	set-token) cmd_set_token "$2" ;;
+	check-token) cmd_check_token ;;
+	save) cmd_save "$2" "$3" "$4" "$5" ;;
+	apply) cmd_apply ;;
+	ls) cmd_ls ;;
+	unpublish) cmd_unpublish "$2" ;;
+	service) cmd_service "$2" ;;
+	*)
+		echo "Использование: cloudpub {status|install-clo|set-token <token>|check-token|save <http_en> <http_target> <tcp_en> <tcp_target>|apply|ls|unpublish <guid>|service <action>}" >&2
+		exit 1
+		;;
+esac
