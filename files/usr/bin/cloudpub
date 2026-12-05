@@ -189,14 +189,18 @@ cmd_uninstall() {
 		done
 	fi
 
+	kill $(pidof clo) 2>/dev/null
+
 	rm -f /etc/init.d/cloudpub /usr/bin/cloudpub /etc/config/cloudpub
 	rm -rf /usr/lib/lua/luci/view/cloudpub
 	rm -f /usr/lib/lua/luci/controller/cloudpub.lua
 	rm -f /usr/bin/clo
 	rm -rf /root/.config/cloudpub
 	rm -f /tmp/luci-indexcache* 2>/dev/null
+	rm -rf /tmp/luci-modulecache 2>/dev/null
+	( sleep 2; /etc/init.d/uhttpd restart >/dev/null 2>&1 ) &
 
-	echo "ok=CloudPub полностью удалён"
+	echo "ok=OpenCloudPub полностью удалён"
 }
 
 register_one() {
