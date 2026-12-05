@@ -6,6 +6,7 @@ CONF=/etc/config/cloudpub
 CLO=/usr/bin/clo
 CLO_CONF=/root/.config/cloudpub/client.toml
 CLO_VERSION="3.7.1043"
+APP_VERSION="1.0.6"
 
 log() { echo "$*" >&2; }
 
@@ -53,6 +54,7 @@ cmd_status() {
 	echo "pkg=$(pkg_manager)"
 	echo "clo=$([ -x "$CLO" ] && echo yes || echo no)"
 	echo "clo_version=$([ -x "$CLO" ] && "$CLO" --version 2>/dev/null | sed 's/.*client //;s/ .*//' || echo '')"
+	echo "app_version=$APP_VERSION"
 	echo "token=$([ -f "$CLO_CONF" ] && grep -q '^token' "$CLO_CONF" && echo yes || echo no)"
 	echo "svc=$(svc_state)"
 	echo "http_enabled=$(cfg main http_enabled 1)"
@@ -155,6 +157,47 @@ cmd_save() {
 	uci -q set cloudpub.main.tcp_target="$4"
 	uci -q commit cloudpub
 	echo "ok=Настройки сохранены"
+}
+
+cmd_self_update() {
+	local latest tmp
+
+	latest=$(wget -qO- --timeout=15 "https://api.github.com/repos/griggsdevel/luci-app-cloudpub/tags" 2>/dev/null \
+		| sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' | head -n1)
+	[ -n "$latest" ] || { echo "error=Не удалось узнать последнюю версию"; return 1; }
+
+	if [ "$latest" = "v$APP_VERSION" ]; then
+		echo "ok=Уже последняя версия ($latest)"
+		return 0
+	fi
+
+	tmp=/tmp/cloudpub-self-update.sh
+	if ! wget -qO "$tmp" "https://raw.githubusercontent.com/griggsdevel/luci-app-cloudpub/$latest/install.sh"; then
+		echo "error=Не удалось скачать установщик $latest"
+		return 1
+	fi
+	log "Обновляю до $latest"
+	if ! BRANCH="$latest" sh "$tmp"; then
+		echo "error=Установщик завершился с ошибкой"
+		return 1
+	fi
+	echo "ok=Обновлено до $latest"
+}
+
+cmd_update_clo() {
+	local out rc
+
+	[ -x "$CLO" ] || { echo "error=Клиент CloudPub не установлен"; return 1; }
+	out=$("$CLO" upgrade 2>&1)
+	rc=$?
+	/etc/init.d/cloudpub restart >/dev/null 2>&1
+	sleep 2
+	if [ $rc -eq 0 ]; then
+		echo "ok=Клиент CloudPub обновлён${out:+ · $(echo "$out" | tail -n1)}"
+	else
+		echo "error=$(echo "$out" | tail -n1)"
+	fi
+	cmd_status
 }
 
 cmd_add() {
@@ -267,10 +310,12 @@ case "$1" in
 	ls) cmd_ls ;;
 	unpublish) cmd_unpublish "$2" ;;
 	add) cmd_add "$2" "$3" ;;
+	update-clo) cmd_update_clo ;;
+	self-update) cmd_self_update ;;
 	uninstall) cmd_uninstall ;;
 	service) cmd_service "$2" ;;
 	*)
-		echo "Использование: cloudpub {status|install-clo|set-token <token>|check-token|save <http_en> <http_target> <tcp_en> <tcp_target>|apply|ls|unpublish <guid>|add <proto> <target>|uninstall|service <action>}" >&2
+		echo "Использование: cloudpub {status|install-clo|set-token <token>|check-token|save <http_en> <http_target> <tcp_en> <tcp_target>|apply|ls|unpublish <guid>|add <proto> <target>|update-clo|self-update|uninstall|service <action>}" >&2
 		exit 1
 		;;
 esac
