@@ -100,6 +100,26 @@ function action()
 		else
 			run_ok(exec("cloudpub unpublish " .. shq(guid)))
 		end
+
+	elseif a == "add" then
+		local proto = http.formvalue("proto") or ""
+		local target = http.formvalue("target") or ""
+		if target == "" or not is_target(target) then
+			done(false, "Некорректный локальный адрес (host:port)")
+		else
+			run_ok(exec("cloudpub add " .. shq(proto) .. " " .. shq(target)))
+		end
+
+	elseif a == "uninstall" then
+		local confirm = http.formvalue("confirm") or ""
+		if confirm ~= "1" then
+			done(false, "Подтвердите удаление")
+		else
+			local r = exec("cloudpub uninstall")
+			local okm = r:match("ok=([^\n]+)")
+			out.remove_app = true
+			done(okm ~= nil, okm or r:match("error=([^\n]+)") or r)
+		end
 	end
 
 	http.prepare_content("application/json")
