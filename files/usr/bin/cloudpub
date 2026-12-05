@@ -190,6 +190,10 @@ cmd_uninstall() {
 	fi
 
 	kill $(pidof clo) 2>/dev/null
+	for p in $(ps w | grep '[c]loudpub status' | awk '{print $1}'); do
+		[ "$p" = "$$" ] && continue
+		kill -9 "$p" 2>/dev/null
+	done
 
 	rm -f /etc/init.d/cloudpub /usr/bin/cloudpub /etc/config/cloudpub
 	rm -rf /usr/lib/lua/luci/view/cloudpub
