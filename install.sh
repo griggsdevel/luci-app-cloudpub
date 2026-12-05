@@ -13,7 +13,7 @@ set -e
 REPO_USER="${REPO_USER:-griggsdevel}"
 REPO_NAME="${REPO_NAME:-luci-app-cloudpub}"
 BRANCH="${BRANCH:-main}"
-GH="https://github.com/${REPO_USER}/${REPO_NAME}"
+RAW="https://raw.githubusercontent.com/${REPO_USER}/${REPO_NAME}/${BRANCH}"
 
 log()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*"; }
@@ -31,12 +31,18 @@ if [ -d "$here/files" ]; then
 	log "использую локальные файлы: $SRC"
 else
 	TMP="$(mktemp -d)"
-	log "скачиваю $GH/archive/refs/heads/$BRANCH.tar.gz"
-	wget -q -O "$TMP/src.tar.gz" "$GH/archive/refs/heads/$BRANCH.tar.gz" \
-		|| die "не удалось скачать архив репозитория"
-	tar -xzf "$TMP/src.tar.gz" -C "$TMP" || die "не удалось распаковать архив"
-	SRC="$(find "$TMP" -maxdepth 1 -type d -name "${REPO_NAME}-*" | head -n1)"
-	[ -n "$SRC" ] || die "не нашёл каталог ${REPO_NAME}-* в архиве"
+	log "скачиваю файлы из $RAW"
+	for f in \
+		files/etc/config/cloudpub \
+		files/etc/init.d/cloudpub \
+		files/usr/bin/cloudpub \
+		files/usr/lib/lua/luci/controller/cloudpub.lua \
+		files/usr/lib/lua/luci/view/cloudpub/main.htm
+	do
+		mkdir -p "$TMP/$(dirname "$f")"
+		wget -q -O "$TMP/$f" "$RAW/$f" || die "не удалось скачать $f"
+	done
+	SRC="$TMP"
 fi
 
 # ---------- luci-compat (Lua-мост для LuCI 24.10+) ----------
