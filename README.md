@@ -1,4 +1,4 @@
-# luci-app-cloudpub
+# OpenCloudPub
 
 LuCI-приложение для OpenWrt: ставит клиент **CloudPub**, сохраняет токен и публикует
 HTTP/TCP-сервисы роутера наружу — без белого IP и переброса портов.
