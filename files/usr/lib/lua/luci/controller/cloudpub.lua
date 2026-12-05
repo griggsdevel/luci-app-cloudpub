@@ -110,6 +110,15 @@ function action()
 			run_ok(exec("cloudpub add " .. shq(proto) .. " " .. shq(target)))
 		end
 
+	elseif a == "self-update" then
+		local r = exec("cloudpub self-update")
+		local okm = r:match("ok=([^\n]+)")
+		out.reload_app = true
+		done(okm ~= nil, okm or r:match("error=([^\n]+)") or r)
+
+	elseif a == "update-clo" then
+		run_ok(exec("cloudpub update-clo"))
+
 	elseif a == "uninstall" then
 		local confirm = http.formvalue("confirm") or ""
 		if confirm ~= "1" then
