@@ -30,7 +30,7 @@ function index()
 	end
 
 	local page = entry({"admin", "services", "cloudpub"},
-		template("cloudpub/main"), _("CloudPub"), 63)
+		template("cloudpub/main"), _("OpenCloudPub"), 63)
 	page.dependent = false
 
 	local ep = entry({"admin", "services", "cloudpub", "action"}, call("action"))
