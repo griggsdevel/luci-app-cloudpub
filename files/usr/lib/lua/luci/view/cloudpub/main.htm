@@ -38,6 +38,7 @@
 .cp-pub { display:flex; flex-direction:column; gap:8px; }
 .cp-pubrow { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid rgba(127,127,127,.2); border-radius:10px; padding:8px 10px; }
 .cp-pubinfo { display:flex; align-items:center; gap:8px; flex-wrap:wrap; word-break:break-all; font-size:12px; }
+.cp-pubinfo a { color: inherit; text-decoration: underline; }
 .cp-pubrow .cp-btn { padding:5px 10px; font-size:12px; }
 </style>
 
@@ -173,6 +174,15 @@ function cpSet(id, ok, text, neutral) {
 	el.className = 'v' + (neutral ? '' : (ok ? ' ok' : ' bad'));
 }
 
+function makeLink(text, href) {
+	var a = document.createElement('a');
+	a.href = href;
+	a.textContent = text;
+	a.target = '_blank';
+	a.rel = 'noopener';
+	return a;
+}
+
 function renderPubs(raw) {
 	var box = document.getElementById('cp-pub');
 	box.innerHTML = '';
@@ -191,12 +201,10 @@ function renderPubs(raw) {
 		var st = document.createElement('span');
 		st.className = 'cp-pill ' + (m[1] === 'online' ? 'ok' : 'off');
 		st.textContent = m[1];
-		var loc = document.createElement('span');
-		loc.textContent = m[3];
+		var loc = makeLink(m[3], m[3]);
 		var arr = document.createElement('span');
 		arr.textContent = ' → ';
-		var pub = document.createElement('span');
-		pub.textContent = m[4];
+		var pub = makeLink(m[4], m[4].replace(/:443$/, ''));
 		info.appendChild(st);
 		info.appendChild(loc);
 		info.appendChild(arr);
