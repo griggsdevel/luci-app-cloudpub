@@ -83,6 +83,7 @@ rm -f /tmp/luci-indexcache* 2>/dev/null || true
 rm -rf /tmp/luci-modulecache 2>/dev/null || true
 
 lan="$(uci -q get network.lan.ipaddr || echo 192.168.10.1)"
+lan="${lan%%/*}"
 
 cat <<EOF
 
