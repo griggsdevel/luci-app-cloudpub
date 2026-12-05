@@ -6,7 +6,7 @@ CONF=/etc/config/cloudpub
 CLO=/usr/bin/clo
 CLO_CONF=/root/.config/cloudpub/client.toml
 CLO_VERSION="3.7.1043"
-APP_VERSION="1.0.7"
+APP_VERSION="1.0.8"
 
 log() { echo "$*" >&2; }
 
@@ -162,11 +162,9 @@ cmd_save() {
 cmd_self_update() {
 	local latest tmp
 
-	latest=$(wget -qO- --timeout=15 "https://api.github.com/repos/griggsdevel/luci-app-cloudpub/tags" 2>/dev/null \
-		| sed -n 's/.*"name": *"v\([0-9][0-9.]*\)".*/\1/p' \
-		| sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)
+	latest=$(wget -qO- --timeout=15 "https://api.github.com/repos/griggsdevel/luci-app-cloudpub/releases/latest" 2>/dev/null \
+		| sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)
 	[ -n "$latest" ] || { echo "error=Не удалось узнать последнюю версию"; return 1; }
-	latest="v$latest"
 
 	if [ "$latest" = "v$APP_VERSION" ]; then
 		echo "ok=Уже последняя версия ($latest)"
