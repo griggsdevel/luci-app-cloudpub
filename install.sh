@@ -86,7 +86,7 @@ lan="$(uci -q get network.lan.ipaddr || echo 192.168.10.1)"
 
 cat <<EOF
 
-Готово.
+OpenCloudPub установлен.
 
 Открой LuCI:
   http://$lan/cgi-bin/luci/admin/services/cloudpub
