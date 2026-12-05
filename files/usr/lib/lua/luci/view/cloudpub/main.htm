@@ -1,0 +1,245 @@
+<%+header%>
+
+<style>
+.cp { max-width: 980px; margin: 0 auto; }
+.cp-hero { display:flex; align-items:center; gap:14px; padding:18px 20px; border:1px solid rgba(127,127,127,.25); border-radius:14px; margin-bottom:16px; background:rgba(127,127,127,.06); }
+.cp-hero-icon { font-size:28px; }
+.cp-hero-title { font-size:20px; font-weight:600; }
+.cp-hero-sub { opacity:.7; font-size:13px; margin-top:2px; }
+.cp-card { border:1px solid rgba(127,127,127,.25); border-radius:14px; padding:16px 20px; margin-bottom:16px; background:rgba(127,127,127,.04); }
+.cp-card h3 { margin:0 0 12px; font-size:16px; }
+.cp-field { margin-bottom:12px; }
+.cp-label { display:block; font-weight:600; margin-bottom:4px; font-size:13px; }
+.cp-help { font-size:12px; opacity:.65; margin-top:4px; }
+.cp input[type=text], .cp input[type=password] { width:100%; max-width:520px; box-sizing:border-box; padding:7px 9px; border:1px solid rgba(127,127,127,.35); border-radius:8px; background:transparent; color:inherit; }
+.cp-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.cp-btn { padding:7px 14px; border:1px solid rgba(127,127,127,.4); border-radius:8px; background:rgba(127,127,127,.12); color:inherit; cursor:pointer; font-size:13px; }
+.cp-btn:hover { background:rgba(127,127,127,.22); }
+.cp-btn.primary { border-color:#3b82f6; background:rgba(59,130,246,.18); }
+.cp-btn.ok { border-color:#22c55e; background:rgba(34,197,94,.16); }
+.cp-btn:disabled { opacity:.5; cursor:default; }
+.cp-row { display:flex; flex-wrap:wrap; gap:16px; }
+.cp-row > div { flex:1 1 260px; }
+.cp-pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; border:1px solid rgba(127,127,127,.4); }
+.cp-pill.ok { border-color:#22c55e; color:#22c55e; }
+.cp-pill.off { border-color:#ef4444; color:#ef4444; }
+.cp-pill.warn { border-color:#f59e0b; color:#f59e0b; }
+.cp-pre { white-space:pre-wrap; word-break:break-all; font-family:monospace; font-size:12px; background:rgba(0,0,0,.15); border-radius:8px; padding:10px; min-height:20px; }
+.cp-toast { position:fixed; right:20px; bottom:20px; padding:10px 16px; border-radius:10px; color:#fff; opacity:0; pointer-events:none; transition:opacity .2s; z-index:9999; }
+.cp-toast.show { opacity:1; }
+.cp-toast.ok { background:#16a34a; }
+.cp-toast.bad { background:#dc2626; }
+.cp-status-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+.cp-status-grid > div { border:1px solid rgba(127,127,127,.2); border-radius:10px; padding:10px; }
+.cp-status-grid .k { font-size:12px; opacity:.65; }
+.cp-status-grid .v { font-weight:600; margin-top:3px; word-break:break-all; }
+</style>
+
+<div class="cp">
+	<div class="cp-hero">
+		<div class="cp-hero-icon">☁</div>
+		<div>
+			<div class="cp-hero-title">CloudPub</div>
+			<div class="cp-hero-sub">Публикация сервисов роутера наружу без белого IP</div>
+		</div>
+	</div>
+
+	<div class="cp-card">
+		<h3>Состояние</h3>
+		<div class="cp-status-grid">
+			<div><div class="k">Клиент CloudPub</div><div class="v" id="cp-clo">…</div></div>
+			<div><div class="k">Токен</div><div class="v" id="cp-token">…</div></div>
+			<div><div class="k">Агент</div><div class="v" id="cp-svc">…</div></div>
+			<div><div class="k">Архитектура</div><div class="v" id="cp-arch">…</div></div>
+		</div>
+		<div class="cp-actions">
+			<button type="button" class="cp-btn primary" id="cp-install">Установить клиент CloudPub</button>
+			<button type="button" class="cp-btn" id="cp-refresh">Обновить</button>
+		</div>
+	</div>
+
+	<div class="cp-card">
+		<h3>Токен CloudPub</h3>
+		<div class="cp-field">
+			<label class="cp-label" for="cp-token-input">Токен из личного кабинета</label>
+			<input type="password" id="cp-token-input" spellcheck="false" autocomplete="off">
+			<div class="cp-help">Хранится в /root/.config/cloudpub/client.toml. Для TCP-публикаций нужен тариф PRO.</div>
+		</div>
+		<div class="cp-actions">
+			<button type="button" class="cp-btn primary" id="cp-save-token">Сохранить токен</button>
+			<button type="button" class="cp-btn" id="cp-check-token">Проверить токен</button>
+		</div>
+	</div>
+
+	<div class="cp-card">
+		<h3>Публикации</h3>
+		<div class="cp-row">
+			<div>
+				<div class="cp-field">
+					<label class="cp-label"><input type="checkbox" id="cp-http-en"> HTTP/HTTPS-сервис</label>
+					<input type="text" id="cp-http-target" placeholder="192.168.10.1:80">
+					<div class="cp-help">Локальный адрес, например 192.168.10.1:80 (LuCI) или 192.168.10.1:443.</div>
+					<div class="cp-help">Статус: <span id="cp-http-state">—</span> <a id="cp-http-url" href="#" target="_blank" rel="noopener"></a></div>
+				</div>
+			</div>
+			<div>
+				<div class="cp-field">
+					<label class="cp-label"><input type="checkbox" id="cp-tcp-en"> TCP-сервис</label>
+					<input type="text" id="cp-tcp-target" placeholder="192.168.10.1:1443">
+					<div class="cp-help">Для TCP нужен PRO. Публичный порт выдаёт CloudPub.</div>
+					<div class="cp-help">Статус: <span id="cp-tcp-state">—</span> <span id="cp-tcp-addr"></span></div>
+				</div>
+			</div>
+		</div>
+		<div class="cp-actions">
+			<button type="button" class="cp-btn ok" id="cp-apply">Сохранить и опубликовать</button>
+		</div>
+	</div>
+
+	<div class="cp-card">
+		<h3>Текущие публикации</h3>
+		<div class="cp-pre" id="cp-pub">…</div>
+		<div class="cp-field" style="margin-top:12px">
+			<label class="cp-label" for="cp-guid">Удалить публикацию по ID</label>
+			<input type="text" id="cp-guid" placeholder="guid из списка выше">
+		</div>
+		<div class="cp-actions">
+			<button type="button" class="cp-btn" id="cp-unpublish">Удалить</button>
+		</div>
+	</div>
+</div>
+
+<div class="cp-toast" id="cp-toast"></div>
+
+<script type="text/javascript">
+//<![CDATA[
+var CP_URL = '<%=luci.dispatcher.build_url("admin", "services", "cloudpub", "action")%>';
+
+function cpApi(action, data) {
+	var body = new URLSearchParams();
+	body.append('action', action);
+	if (data) Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
+	return fetch(CP_URL, {
+		method: 'POST', body: body, credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+	}).then(function (r) { return r.json(); });
+}
+
+var cpToastTimer = null;
+function cpToast(msg, ok) {
+	var el = document.getElementById('cp-toast');
+	el.textContent = msg;
+	el.className = 'cp-toast show ' + (ok ? 'ok' : 'bad');
+	clearTimeout(cpToastTimer);
+	cpToastTimer = setTimeout(function () { el.className = 'cp-toast'; }, 5000);
+}
+
+function cpFill(st) {
+	document.getElementById('cp-clo').textContent = st.clo === 'yes' ? (st.clo_version || 'установлен') : 'не установлен';
+	document.getElementById('cp-token').textContent = st.token === 'yes' ? 'задан' : 'не задан';
+	document.getElementById('cp-svc').textContent = st.svc || '—';
+	document.getElementById('cp-arch').textContent = st.arch || '—';
+
+	document.getElementById('cp-http-en').checked = st.http_enabled === '1';
+	document.getElementById('cp-http-target').value = st.http_target || '192.168.10.1:80';
+	document.getElementById('cp-tcp-en').checked = st.tcp_enabled === '1';
+	document.getElementById('cp-tcp-target').value = st.tcp_target || '192.168.10.1:1443';
+
+	var hs = st.http_state || 'offline';
+	var hEl = document.getElementById('cp-http-state');
+	hEl.textContent = hs;
+	hEl.className = hs === 'online' ? 'cp-pill ok' : 'cp-pill off';
+	var link = document.getElementById('cp-http-url');
+	if (st.http_url) {
+		link.href = 'https://' + st.http_url;
+		link.textContent = 'https://' + st.http_url;
+		link.style.display = '';
+	} else {
+		link.textContent = '';
+		link.style.display = 'none';
+	}
+
+	var ts = st.tcp_state || 'offline';
+	var tEl = document.getElementById('cp-tcp-state');
+	tEl.textContent = ts;
+	tEl.className = ts === 'online' ? 'cp-pill ok' : 'cp-pill off';
+	document.getElementById('cp-tcp-addr').textContent = st.tcp_port ? ('tcp.cloudpub.ru:' + st.tcp_port) : '';
+
+	document.getElementById('cp-pub').textContent = st.publications || 'нет публикаций';
+}
+
+function cpRefresh() {
+	return cpApi('status').then(function (st) { if (st.ok) cpFill(st); });
+}
+
+function cpCollect() {
+	return {
+		http_enabled: document.getElementById('cp-http-en').checked ? '1' : '0',
+		http_target: document.getElementById('cp-http-target').value.trim(),
+		tcp_enabled: document.getElementById('cp-tcp-en').checked ? '1' : '0',
+		tcp_target: document.getElementById('cp-tcp-target').value.trim()
+	};
+}
+
+document.getElementById('cp-install').addEventListener('click', function () {
+	var btn = this;
+	btn.disabled = true;
+	cpApi('install').then(function (r) {
+		cpToast(r.message || (r.ok ? 'Установлено' : 'Ошибка'), r.ok);
+		return cpRefresh();
+	}).finally(function () { btn.disabled = false; });
+});
+
+document.getElementById('cp-refresh').addEventListener('click', function () {
+	cpRefresh().then(function () { cpToast('Обновлено', true); });
+});
+
+document.getElementById('cp-save-token').addEventListener('click', function () {
+	var btn = this;
+	var token = document.getElementById('cp-token-input').value.trim();
+	if (!token) { cpToast('Введите токен', false); return; }
+	btn.disabled = true;
+	cpApi('set-token', { token: token }).then(function (r) {
+		cpToast(r.message || (r.ok ? 'Токен сохранён' : 'Ошибка'), r.ok);
+		document.getElementById('cp-token-input').value = '';
+		return cpRefresh();
+	}).finally(function () { btn.disabled = false; });
+});
+
+document.getElementById('cp-check-token').addEventListener('click', function () {
+	var btn = this;
+	btn.disabled = true;
+	cpApi('check-token').then(function (r) {
+		cpToast(r.message || (r.ok ? 'Токен рабочий' : 'Ошибка'), r.ok);
+	}).finally(function () { btn.disabled = false; });
+});
+
+document.getElementById('cp-apply').addEventListener('click', function () {
+	var btn = this;
+	btn.disabled = true;
+	cpApi('save', cpCollect()).then(function (r) {
+		if (!r.ok) { cpToast(r.message, false); return; }
+		return cpApi('apply').then(function (a) {
+			cpToast(a.message || (a.ok ? 'Опубликовано' : 'Ошибка'), a.ok);
+			return cpRefresh();
+		});
+	}).finally(function () { btn.disabled = false; });
+});
+
+document.getElementById('cp-unpublish').addEventListener('click', function () {
+	var btn = this;
+	var guid = document.getElementById('cp-guid').value.trim();
+	if (!guid) { cpToast('Укажите ID публикации', false); return; }
+	btn.disabled = true;
+	cpApi('unpublish', { guid: guid }).then(function (r) {
+		cpToast(r.message || (r.ok ? 'Удалено' : 'Ошибка'), r.ok);
+		if (r.ok) document.getElementById('cp-guid').value = '';
+		return cpRefresh();
+	}).finally(function () { btn.disabled = false; });
+});
+
+cpRefresh();
+//]]>
+</script>
+
+<%+footer%>
